@@ -100,64 +100,90 @@ export function StoryScreen({ story, sessionId }: { story: Story; sessionId: str
     .filter(Boolean);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-white">
-      <header className="flex items-center gap-3 border-b border-neutral-200 px-3 py-3">
-        <Link
-          href="/story"
-          aria-label="스토리 목록으로"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl text-neutral-600 hover:bg-neutral-100"
-        >
-          ‹
-        </Link>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-neutral-900">{story.title}</p>
-          <p className="truncate text-xs text-neutral-500">{story.genre}</p>
-        </div>
-      </header>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {story.coverImage && (
+        <>
+          {/* 배경 이미지. scrollContainerRef 바깥(스크롤 영역의 형제)이라 메시지를
+              스크롤해도 움직이지 않는다. scale-105 + blur-[1px]로 아주 약하게 흐리되,
+              확대분은 StoryPhoneFrame(L2)의 overflow-hidden이 잘라주므로 여기선
+              overflow-hidden을 새로 추가하지 않는다(중복 방지). */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-0 scale-105 bg-cover bg-center blur-[1px]"
+            style={{ backgroundImage: `url(${story.coverImage})` }}
+          />
+          {/* 밝은 반투명 overlay — 이미지 분위기는 은은하게 남기고 본문 가독성을 우선한다. */}
+          <div aria-hidden className="pointer-events-none absolute inset-0 z-0 bg-white/80" />
+        </>
+      )}
 
+      {/* CSS 스펙상 position이 없는 일반 요소는 같은 스태킹 컨텍스트에서 absolute 요소보다
+          항상 먼저(아래에) 칠해진다 — DOM 순서와 무관하다. 그래서 기존 UI 전체를 relative
+          z-10 래퍼로 감싸 배경/overlay(z-0) 위에 오도록 명시적으로 승격시킨다. 아래 내용은
+          scrollContainerRef/bottomRef/overflow-y-auto/min-h-0 포함해서 전부 그대로다. */}
       <div
-        ref={scrollContainerRef}
-        className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4"
+        className={`relative z-10 flex min-h-0 flex-1 flex-col ${
+          story.coverImage ? "" : "bg-white"
+        }`}
       >
-        {showOpeningScene && (
-          <div className="space-y-3 text-[15px] leading-7 text-neutral-800">
-            {openingParagraphs.map((p, i) => (
-              <p key={i} className="whitespace-pre-wrap">
-                {p}
-              </p>
-            ))}
+        <header className="flex items-center gap-3 border-b border-neutral-200 bg-white/90 px-3 py-3 backdrop-blur-sm">
+          <Link
+            href="/story"
+            aria-label="스토리 목록으로"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl text-neutral-600 hover:bg-neutral-100"
+          >
+            ‹
+          </Link>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold text-neutral-900">{story.title}</p>
+            <p className="truncate text-xs text-neutral-500">{story.genre}</p>
           </div>
-        )}
-        {messages.map((m) => (
-          <StoryMessageBlock key={m.id} message={m} />
-        ))}
-        <div ref={bottomRef} />
-      </div>
+        </header>
 
-      {error && <p className="px-4 pb-1 text-xs text-rose-500">{error}</p>}
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSend();
-        }}
-        className="flex items-center gap-2 border-t border-neutral-200 px-3 py-3"
-      >
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="행동이나 대사를 입력하세요..."
-          disabled={sending}
-          className="flex-1 rounded-full border border-neutral-300 px-4 py-2 text-sm outline-none focus:border-neutral-400"
-        />
-        <button
-          type="submit"
-          disabled={sending || !input.trim()}
-          className="rounded-full bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+        <div
+          ref={scrollContainerRef}
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4"
         >
-          전송
-        </button>
-      </form>
+          {showOpeningScene && (
+            <div className="space-y-3 text-[15px] leading-7 text-neutral-800">
+              {openingParagraphs.map((p, i) => (
+                <p key={i} className="whitespace-pre-wrap">
+                  {p}
+                </p>
+              ))}
+            </div>
+          )}
+          {messages.map((m) => (
+            <StoryMessageBlock key={m.id} message={m} />
+          ))}
+          <div ref={bottomRef} />
+        </div>
+
+        {error && <p className="px-4 pb-1 text-xs text-rose-500">{error}</p>}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSend();
+          }}
+          className="flex items-center gap-2 border-t border-neutral-200 bg-white/90 px-3 py-3 backdrop-blur-sm"
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="행동이나 대사를 입력하세요..."
+            disabled={sending}
+            className="flex-1 rounded-full border border-neutral-300 px-4 py-2 text-sm outline-none focus:border-neutral-400"
+          />
+          <button
+            type="submit"
+            disabled={sending || !input.trim()}
+            className="rounded-full bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+          >
+            전송
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
