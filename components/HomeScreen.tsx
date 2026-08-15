@@ -2,6 +2,7 @@
 
 import { ReminderWithCharacter } from "@/types";
 import { HomeRow, SpotlightPick } from "@/lib/homeStatus";
+import { StoryModeEntry } from "./StoryModeEntry";
 import { CharacterCard } from "./CharacterCard";
 import { HomeReminderSummary } from "./HomeReminderSummary";
 import { HomeSpotlight } from "./HomeSpotlight";
@@ -55,6 +56,10 @@ export function HomeScreen({
       </header>
 
       <div className="flex-1 overflow-y-auto pb-4">
+        <div className="px-4 pt-4">
+          <StoryModeEntry />
+        </div>
+
         {spotlight && (
           <div className="px-4 pt-4">
             <HomeSpotlight pick={spotlight} onSelect={onSelect} />

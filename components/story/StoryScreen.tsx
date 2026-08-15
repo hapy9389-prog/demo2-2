@@ -1,0 +1,136 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Story, StoryChatResponse, StoryMessage } from "@/types/story";
+import { StoryMessageBlock } from "./StoryMessageBlock";
+
+/**
+ * 인터랙티브 소설 진행 화면. Chat Mode의 ChatWindow/ChatApp과 달리 폴링이 없다 —
+ * Story Mode에는 proactive 발화가 존재하지 않으므로 3초 간격 인터벌 로직 자체가
+ * 불필요하다. 마운트 시 이력을 한 번 불러오고, 사용자가 보낼 때마다 결과를 이어붙인다.
+ *
+ * sessionId는 항상 유효한 값이 부모(app/story/[storyId]/page.tsx)에서 검증된 뒤
+ * 넘어온다 — 이 컴포넌트 자체는 세션 부재를 다룰 필요가 없다(그 경우는
+ * StorySessionMissing이 대신 렌더링된다).
+ */
+export function StoryScreen({ story, sessionId }: { story: Story; sessionId: string }) {
+  const [messages, setMessages] = useState<StoryMessage[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [input, setInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/story/messages?sessionId=${encodeURIComponent(sessionId)}`
+        );
+        const data = await res.json();
+        if (!cancelled) setMessages(data.messages ?? []);
+      } catch {
+        if (!cancelled) setError("이야기를 불러오지 못했습니다.");
+      } finally {
+        if (!cancelled) setLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length]);
+
+  const handleSend = useCallback(async () => {
+    const text = input.trim();
+    if (!text || sending) return;
+    setSending(true);
+    setError(null);
+    setInput("");
+    try {
+      const res = await fetch("/api/story/turn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, message: text }),
+      });
+      const data: StoryChatResponse & { error?: string } = await res.json();
+      if (!res.ok) throw new Error(data.error || "요청에 실패했습니다.");
+      setMessages((prev) => [...prev, data.userMessage, data.reply]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "알 수 없는 오류가 발생했습니다.");
+      setInput(text); // 실패 시 입력값 복원 — 다시 시도하기 쉽게
+    } finally {
+      setSending(false);
+    }
+  }, [input, sending, sessionId]);
+
+  const showOpeningScene = loaded && messages.length === 0;
+  const openingParagraphs = story.openingScene
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-white">
+      <header className="flex items-center gap-3 border-b border-neutral-200 px-3 py-3">
+        <Link
+          href="/story"
+          aria-label="스토리 목록으로"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl text-neutral-600 hover:bg-neutral-100"
+        >
+          ‹
+        </Link>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold text-neutral-900">{story.title}</p>
+          <p className="truncate text-xs text-neutral-500">{story.genre}</p>
+        </div>
+      </header>
+
+      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        {showOpeningScene && (
+          <div className="space-y-3 text-[15px] leading-7 text-neutral-800">
+            {openingParagraphs.map((p, i) => (
+              <p key={i} className="whitespace-pre-wrap">
+                {p}
+              </p>
+            ))}
+          </div>
+        )}
+        {messages.map((m) => (
+          <StoryMessageBlock key={m.id} message={m} />
+        ))}
+        <div ref={bottomRef} />
+      </div>
+
+      {error && <p className="px-4 pb-1 text-xs text-rose-500">{error}</p>}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSend();
+        }}
+        className="flex items-center gap-2 border-t border-neutral-200 px-3 py-3"
+      >
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="행동이나 대사를 입력하세요..."
+          disabled={sending}
+          className="flex-1 rounded-full border border-neutral-300 px-4 py-2 text-sm outline-none focus:border-neutral-400"
+        />
+        <button
+          type="submit"
+          disabled={sending || !input.trim()}
+          className="rounded-full bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+        >
+          전송
+        </button>
+      </form>
+    </div>
+  );
+}
