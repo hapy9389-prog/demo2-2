@@ -13,6 +13,8 @@ export const STORIES: Story[] = [
     id: "snowstorm-lodge",
     title: "눈보라 속 산장",
     description: "폭설에 고립된 산장, 낯선 사람들과 함께 밤을 보내야 한다.",
+    // public/stories/snowstorm-lodge.png를 넣어두면 자동으로 이 이미지가 우선 표시된다(없으면 emoji 폴백).
+    coverImage: "/stories/snowstorm-lodge.png",
     genre: "미스터리 · 드라마",
     worldview: `
 겨울 산속의 작은 산장. 예정에 없던 폭설로 하산로가 전부 막혔고, 전화도 잘 터지지 않는다.
@@ -56,6 +58,8 @@ export const STORIES: Story[] = [
     id: "school-mystery",
     title: "학교 미스터리",
     description: "방과 후 텅 빈 학교, 이상한 소문의 진실을 쫓는다.",
+    // public/stories/school-mystery.png를 넣어두면 자동으로 이 이미지가 우선 표시된다(없으면 emoji 폴백).
+    coverImage: "/stories/school-mystery.png",
     genre: "미스터리 · 청춘",
     worldview: `
 평범한 고등학교. 몇 주 전부터 "밤 10시가 넘으면 3층 음악실에서 피아노 소리가 들린다"는

@@ -14,6 +14,10 @@ export function StoryCard({ story }: { story: Story }) {
   const router = useRouter();
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // components/Avatar.tsx와 동일한 패턴: coverImage가 지정돼 있어도 파일이 실제로
+  // 없거나 로드에 실패하면 onError로 감지해 이모지로 폴백한다.
+  const [imageFailed, setImageFailed] = useState(false);
+  const showImage = Boolean(story.coverImage) && !imageFailed;
 
   const handleClick = async () => {
     if (starting) return;
@@ -36,12 +40,13 @@ export function StoryCard({ story }: { story: Story }) {
       className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left shadow-sm transition-transform active:scale-[0.98] disabled:opacity-60"
     >
       <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-neutral-100 text-3xl">
-        {story.coverImage ? (
+        {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={story.coverImage}
             alt={story.title}
             className="h-full w-full object-cover"
+            onError={() => setImageFailed(true)}
           />
         ) : (
           <span aria-hidden>{starting ? "…" : "📖"}</span>
