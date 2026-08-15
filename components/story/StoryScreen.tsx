@@ -20,7 +20,13 @@ export function StoryScreen({ story, sessionId }: { story: Story; sessionId: str
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  // 사용자가 스크롤 바닥 근처(120px 이내)에 있는지 계속 추적한다. 과거 내용을 읽으려고
+  // 위로 스크롤해 둔 상태라면(false), 새 턴이 추가돼도 강제로 맨 아래까지 끌어내리지
+  // 않는다. 기본값 true — 최초 로드 시에는 맨 아래(최신 지점)로 이동하는 게 자연스럽다.
+  const isNearBottomRef = useRef(true);
+  const hasScrolledOnceRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +49,23 @@ export function StoryScreen({ story, sessionId }: { story: Story; sessionId: str
   }, [sessionId]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const handleScroll = () => {
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      isNearBottomRef.current = distanceFromBottom < 120;
+    };
+    el.addEventListener("scroll", handleScroll, { passive: true });
+    return () => el.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  useEffect(() => {
+    if (messages.length === 0) return;
+    if (!isNearBottomRef.current) return; // 과거 내용을 읽는 중이면 스크롤 위치를 건드리지 않는다
+    bottomRef.current?.scrollIntoView({
+      behavior: hasScrolledOnceRef.current ? "smooth" : "auto",
+    });
+    hasScrolledOnceRef.current = true;
   }, [messages.length]);
 
   const handleSend = useCallback(async () => {
@@ -91,7 +113,10 @@ export function StoryScreen({ story, sessionId }: { story: Story; sessionId: str
         </div>
       </header>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+      <div
+        ref={scrollContainerRef}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4"
+      >
         {showOpeningScene && (
           <div className="space-y-3 text-[15px] leading-7 text-neutral-800">
             {openingParagraphs.map((p, i) => (
