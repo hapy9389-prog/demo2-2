@@ -91,7 +91,9 @@ export function StoryScreen({ story, sessionId }: { story: Story; sessionId: str
     }
   }, [input, sending, sessionId]);
 
-  const showOpeningScene = loaded && messages.length === 0;
+  // openingScene은 첫 턴 이후에도 스크롤 히스토리의 가장 첫 항목으로 항상 남아 있어야
+  // 한다 — 메시지가 쌓여도 사라지지 않고, 그 아래로 StoryMessage들이 계속 누적된다.
+  const showOpeningScene = loaded;
   const openingParagraphs = story.openingScene
     .split(/\n{2,}/)
     .map((p) => p.trim())
