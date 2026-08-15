@@ -3,6 +3,7 @@ import path from "node:path";
 import { getStoryById } from "./stories";
 import { formatStoryDate } from "./storyFormat";
 import {
+  GuestCharacterSlot,
   StoryMessage,
   StoryMessageRole,
   StorySession,
@@ -179,6 +180,71 @@ export function listStorySessionSummaries(): StorySessionSummary[] {
 
 export function listStorySessionSummariesForStory(storyId: string): StorySessionSummary[] {
   return listStorySessionsForStory(storyId).map(toStorySessionSummary);
+}
+
+// ---------- Guest Characters ----------
+
+// MVP 제한: 세션당 Guest Character 1명. 배열 구조 자체는 이미 여러 명을 지원하므로,
+// 나중에 여러 명을 허용하려면 이 상수만 올리면 된다(스키마/API 변경 불필요).
+const MAX_GUEST_CHARACTERS_PER_SESSION = 1;
+
+export type AddGuestCharacterResult =
+  | { ok: true; slot: GuestCharacterSlot }
+  | {
+      ok: false;
+      reason: "session_not_found" | "archived" | "already_invited" | "guest_limit_reached";
+    };
+
+/**
+ * "characterId가 실제 lib/characters.ts에 존재하는가"는 여기서 검증하지 않는다 —
+ * 그건 Chat 카탈로그를 참조하는 라우트(app/api/story/sessions/[sessionId]/guests/route.ts)의
+ * 책임이다. 이 함수는 세션 상태(존재/archived/중복/정원)에 관한 가드만 맡는다 —
+ * lib/store.ts의 deleteReminder()가 리마인더 상태만 검증하는 것과 같은 역할 분리다.
+ */
+export function addGuestCharacter(
+  sessionId: string,
+  characterId: string
+): AddGuestCharacterResult {
+  const session = getStorySession(sessionId);
+  if (!session) return { ok: false, reason: "session_not_found" };
+  if (session.status === "archived") return { ok: false, reason: "archived" };
+  if (session.guestCharacters.some((g) => g.sourceCharacterId === characterId)) {
+    return { ok: false, reason: "already_invited" };
+  }
+  if (session.guestCharacters.length >= MAX_GUEST_CHARACTERS_PER_SESSION) {
+    return { ok: false, reason: "guest_limit_reached" };
+  }
+
+  const slot: GuestCharacterSlot = {
+    id: crypto.randomUUID(),
+    sourceCharacterId: characterId,
+    invitedAt: new Date().toISOString(),
+  };
+  session.guestCharacters.push(slot);
+  persist();
+  return { ok: true, slot };
+}
+
+export type RemoveGuestCharacterResult =
+  | { ok: true }
+  | { ok: false; reason: "session_not_found" | "not_found" };
+
+export function removeGuestCharacter(
+  sessionId: string,
+  characterId: string
+): RemoveGuestCharacterResult {
+  const session = getStorySession(sessionId);
+  if (!session) return { ok: false, reason: "session_not_found" };
+
+  const before = session.guestCharacters.length;
+  session.guestCharacters = session.guestCharacters.filter(
+    (g) => g.sourceCharacterId !== characterId
+  );
+  if (session.guestCharacters.length === before) {
+    return { ok: false, reason: "not_found" };
+  }
+  persist();
+  return { ok: true };
 }
 
 // ---------- Messages ----------

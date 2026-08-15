@@ -1,8 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Story, StoryChatResponse, StoryMessage } from "@/types/story";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Avatar } from "@/components/Avatar";
+import { getCharacterById } from "@/lib/characters";
+import {
+  GuestCharacterSlot,
+  Story,
+  StoryChatResponse,
+  StoryMessage,
+  StorySessionSummary,
+} from "@/types/story";
+import { GuestInvitePanel } from "./GuestInvitePanel";
 import { StoryMessageBlock } from "./StoryMessageBlock";
 
 /**
@@ -14,12 +23,29 @@ import { StoryMessageBlock } from "./StoryMessageBlock";
  * 넘어온다 — 이 컴포넌트 자체는 세션 부재를 다룰 필요가 없다(그 경우는
  * StorySessionMissing이 대신 렌더링된다).
  */
-export function StoryScreen({ story, sessionId }: { story: Story; sessionId: string }) {
+export function StoryScreen({
+  story,
+  sessionId,
+  initialGuestCharacters,
+}: {
+  story: Story;
+  sessionId: string;
+  /** app/story/[storyId]/page.tsx가 서버에서 이미 갖고 있는 session.guestCharacters를
+   * 그대로 내려준다 — 세션을 나갔다가 다시 들어와도 별도 fetch 없이 게스트가 복원된다. */
+  initialGuestCharacters: GuestCharacterSlot[];
+}) {
   const [messages, setMessages] = useState<StoryMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // MVP: 세션당 게스트 1명(lib/storyStore.ts의 MAX_GUEST_CHARACTERS_PER_SESSION). 배열
+  // 그대로 들고 있다가 첫 번째 항목만 쓴다 — 나중에 여러 명을 지원해도 이 상태 자체는
+  // 바꿀 필요가 없다.
+  const [guestCharacters, setGuestCharacters] = useState<GuestCharacterSlot[]>(
+    initialGuestCharacters
+  );
+  const [guestPanelOpen, setGuestPanelOpen] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   // 사용자가 스크롤 바닥 근처(120px 이내)에 있는지 계속 추적한다. 과거 내용을 읽으려고
@@ -91,6 +117,40 @@ export function StoryScreen({ story, sessionId }: { story: Story; sessionId: str
     }
   }, [input, sending, sessionId]);
 
+  const handleInviteGuest = useCallback(
+    async (characterId: string) => {
+      const res = await fetch(`/api/story/sessions/${sessionId}/guests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ characterId }),
+      });
+      const data: { session?: StorySessionSummary; error?: string } = await res.json();
+      if (!res.ok || !data.session) throw new Error(data.error || "초대에 실패했습니다.");
+      setGuestCharacters(data.session.guestCharacters);
+      setGuestPanelOpen(false);
+    },
+    [sessionId]
+  );
+
+  const handleRemoveGuest = useCallback(async () => {
+    const current = guestCharacters[0];
+    if (!current) return;
+    const res = await fetch(
+      `/api/story/sessions/${sessionId}/guests/${current.sourceCharacterId}`,
+      { method: "DELETE" }
+    );
+    const data: { session?: StorySessionSummary; error?: string } = await res.json();
+    if (!res.ok || !data.session) throw new Error(data.error || "제거에 실패했습니다.");
+    setGuestCharacters(data.session.guestCharacters);
+  }, [guestCharacters, sessionId]);
+
+  // 현재 게스트를 화면에 보여줄 때만 lib/characters.ts에서 실제 Character 정보를 조회한다
+  // (캐릭터 카탈로그는 정적 모듈이라 클라이언트에서 바로 읽을 수 있다 — 별도 API 불필요).
+  const currentGuestCharacter = useMemo(() => {
+    const slot = guestCharacters[0];
+    return slot ? getCharacterById(slot.sourceCharacterId) ?? null : null;
+  }, [guestCharacters]);
+
   // openingScene은 첫 턴 이후에도 스크롤 히스토리의 가장 첫 항목으로 항상 남아 있어야
   // 한다 — 메시지가 쌓여도 사라지지 않고, 그 아래로 StoryMessage들이 계속 누적된다.
   const showOpeningScene = loaded;
@@ -138,6 +198,21 @@ export function StoryScreen({ story, sessionId }: { story: Story; sessionId: str
             <p className="truncate font-semibold text-neutral-900">{story.title}</p>
             <p className="truncate text-xs text-neutral-500">{story.genre}</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setGuestPanelOpen(true)}
+            aria-label={currentGuestCharacter ? `게스트: ${currentGuestCharacter.name}` : "캐릭터 초대"}
+            className="flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-200 py-1 pl-1 pr-2.5 text-xs font-medium text-neutral-600 hover:bg-neutral-50"
+          >
+            {currentGuestCharacter ? (
+              <>
+                <Avatar character={currentGuestCharacter} size="sm" />
+                <span className="max-w-[4.5rem] truncate">{currentGuestCharacter.name}</span>
+              </>
+            ) : (
+              <span className="px-1">＋ 초대</span>
+            )}
+          </button>
         </header>
 
         <div
@@ -184,6 +259,14 @@ export function StoryScreen({ story, sessionId }: { story: Story; sessionId: str
           </button>
         </form>
       </div>
+
+      <GuestInvitePanel
+        open={guestPanelOpen}
+        currentGuest={currentGuestCharacter}
+        onClose={() => setGuestPanelOpen(false)}
+        onInvite={handleInviteGuest}
+        onRemove={handleRemoveGuest}
+      />
     </div>
   );
 }

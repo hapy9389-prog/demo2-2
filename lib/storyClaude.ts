@@ -47,7 +47,7 @@ export async function chatInStory(
   const response = await anthropic.messages.create({
     model: STORY_MODEL,
     max_tokens: STORY_MAX_TOKENS,
-    system: buildStorySystemPrompt(story, session),
+    system: buildStorySystemPrompt(story, session, history),
     messages,
   });
 

@@ -106,6 +106,15 @@ export interface Character {
   accent: CharacterAccent;
   /** 한 줄 소개 - 채팅 헤더의 상태 문구 등에 사용 */
   tagline: string;
+  /**
+   * Story Mode의 Guest Character brief 등 systemPrompt 바깥에서 성격을 재사용해야 할 때
+   * 쓰는 1~2문장 요약(Reminder/Time Awareness 같은 Chat 전용 반응은 제외). systemPrompt는
+   * "Chat 전체 행동 규칙"의 source of truth로 남고, 이 필드는 "재사용 가능한 짧은 성격
+   * 요약"의 source of truth다 — 서로 다른 용도라 systemPrompt를 파싱하지 않는다.
+   */
+  personalitySummary: string;
+  /** 1~2문장 말투 요약. personalitySummary와 같은 이유로 별도 필드로 둔다. */
+  speechStyle: string;
   systemPrompt: string;
 }
 

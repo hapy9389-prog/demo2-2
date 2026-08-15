@@ -33,7 +33,11 @@ export default async function StoryPage({
   return (
     <StoryPhoneFrame>
       {sessionValid ? (
-        <StoryScreen story={story} sessionId={session.id} />
+        <StoryScreen
+          story={story}
+          sessionId={session.id}
+          initialGuestCharacters={session.guestCharacters}
+        />
       ) : (
         <StorySessionMissing story={story} />
       )}
